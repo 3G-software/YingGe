@@ -39,7 +39,7 @@ exports['crop-image'] = async function(assetId) {
     console.error('[CropPlugin] Failed to crop image:', error);
     ui.showNotification({
       type: 'error',
-      message: `${i18n.t('cropFailed')}: ${error.message}`
+      message: `${i18n.t('cropFailed')}: ${error instanceof Error ? error.message : String(error)}`
     });
   }
 };

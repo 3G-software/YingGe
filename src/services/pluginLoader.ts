@@ -94,7 +94,7 @@ class PluginLoader {
   private createPluginContext(manifest: PluginManifest): PluginContext {
     const api: PluginAPI = {
       invoke: (command: string, args?: any) => invoke(command, args),
-      getAsset: (id: string | number) => invoke('get_asset', { id }),
+      getAsset: (id: string | number) => invoke('get_asset_detail', { id }),
       updateAsset: (id: string | number, data: any) =>
         invoke('update_asset', { id, ...data }),
     };
