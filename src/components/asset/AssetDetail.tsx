@@ -31,6 +31,21 @@ export function AssetDetail({ assetId, onClose }: AssetDetailProps) {
   const [aiLoading, setAiLoading] = useState(false);
   const [hasDescriptor, setHasDescriptor] = useState(false);
   const [showFormatDialog, setShowFormatDialog] = useState(false);
+  const [imageRefreshKey, setImageRefreshKey] = useState(0);
+
+  // Listen for asset updates to refresh image
+  useEffect(() => {
+    const handleAssetUpdate = (event: Event) => {
+      const customEvent = event as CustomEvent;
+      if (customEvent.detail?.assetId === assetId) {
+        setImageRefreshKey(prev => prev + 1);
+        refetch();
+      }
+    };
+
+    window.addEventListener('asset-updated', handleAssetUpdate);
+    return () => window.removeEventListener('asset-updated', handleAssetUpdate);
+  }, [assetId, refetch]);
 
   useEffect(() => {
     // Check if this asset has a spritesheet descriptor
@@ -44,18 +59,16 @@ export function AssetDetail({ assetId, onClose }: AssetDetailProps) {
   useEffect(() => {
     if (detail?.asset.file_type === "image") {
       getAssetFilePath(assetId).then((path) => {
-        const src = convertFileSrc(path);
-        // Append updated_at as a cache-busting query param so the browser
-        // re-fetches the file after an in-place edit (crop, save-edited, etc.)
-        const cacheBuster = encodeURIComponent(detail.asset.updated_at || assetId);
-        setFileSrc(`${src}?t=${cacheBuster}`);
+      // Add cache busting with timestamp and refreshKey
+        const src = convertFileSrc(path) + `?t=${Date.now()}-${imageRefreshKey}`;
+        setFileSrc(src);
       }).catch((e) => {
         console.error("[AssetDetail] Failed to get file path:", e);
       });
     } else {
       setFileSrc(null);
     }
-  }, [assetId, detail]);
+  }, [assetId, detail, imageRefreshKey]);
 
   if (!detail) return null;
   const { asset, tags } = detail;
