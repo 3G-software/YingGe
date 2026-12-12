@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Save, TestTube, Check, X } from "lucide-react";
+import { Save, TestTube, Check, X, Bug } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { AiConfigInput } from "../../types/asset";
 import {
@@ -8,9 +8,12 @@ import {
   testAiConnection,
   updateMenuLanguage,
 } from "../../services/tauriBridge";
+import { useConfigStore } from "../../stores/configStore";
+import { logger } from "../../utils/logger";
 
 export function SettingsPage() {
   const { t, i18n } = useTranslation();
+  const { config: appConfig, updateConfig } = useConfigStore();
   const [config, setConfig] = useState<AiConfigInput>({
     provider_name: "openai",
     api_endpoint: "https://api.openai.com/v1",
@@ -40,8 +43,9 @@ export function SettingsPage() {
     setSaving(true);
     try {
       await saveAiConfig(config);
+      logger.info("[Settings] AI config saved");
     } catch (e) {
-      console.error("Failed to save config:", e);
+      logger.error("[Settings] Failed to save AI config:", e);
     }
     setSaving(false);
   };
@@ -63,7 +67,7 @@ export function SettingsPage() {
     try {
       await updateMenuLanguage(newLanguage);
     } catch (e) {
-      console.error("Failed to update menu language:", e);
+      logger.error("[Settings] Failed to update menu language:", e);
     }
   };
 
@@ -206,6 +210,43 @@ export function SettingsPage() {
               </span>
             )}
           </div>
+        </div>
+      </section>
+
+      {/* Debug Settings */}
+      <section className="mb-8">
+        <h2 className="text-lg font-medium mb-4 flex items-center gap-2">
+          <Bug size={16} />
+          调试设置
+        </h2>
+        <div className="space-y-4">
+          <div className="flex items-center justify-between p-3 bg-bg rounded border border-border">
+            <div>
+              <p className="text-sm font-medium">调试模式</p>
+              <p className="text-xs text-text-secondary mt-0.5">
+                开启后前端日志输出到控制台，后端输出 DEBUG 级别日志（重启后生效）
+              </p>
+            </div>
+            <button
+              role="switch"
+              aria-checked={appConfig?.debugMode ?? false}
+              onClick={() => updateConfig({ debugMode: !(appConfig?.debugMode ?? false) })}
+              className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                appConfig?.debugMode ? "bg-primary" : "bg-bg-tertiary"
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow transform transition-transform ${
+                  appConfig?.debugMode ? "translate-x-4" : "translate-x-0"
+                }`}
+              />
+            </button>
+          </div>
+          {appConfig?.debugMode && (
+            <p className="text-xs text-yellow-400 flex items-center gap-1">
+              ⚠ 调试模式已开启，控制台将打印详细日志。后端日志级别变更需重启应用。
+            </p>
+          )}
         </div>
       </section>
     </div>

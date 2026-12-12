@@ -1,5 +1,6 @@
 mod ai;
 mod commands;
+mod config;
 mod db;
 mod error;
 mod plugin_system;
@@ -7,11 +8,27 @@ mod processing;
 mod storage;
 
 use ai::provider::AiProviderManager;
+use config::ConfigState;
 use tauri::{Emitter, Manager, menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder}};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tracing_subscriber::fmt::init();
+    // 先从 app data dir 读取配置以决定日志级别；
+    // app data dir 在 tauri builder 运行前可通过 dirs 拿到。
+    let app_data_dir = dirs::data_dir()
+        .map(|d| d.join("com.yingge.app"))
+        .unwrap_or_else(|| std::path::PathBuf::from("."));
+    let initial_config = config::load_config(&app_data_dir);
+
+    // 根据 debug_mode 选择日志级别
+    let log_level = if initial_config.debug_mode {
+        tracing::Level::DEBUG
+    } else {
+        tracing::Level::INFO
+    };
+    tracing_subscriber::fmt()
+        .with_max_level(log_level)
+        .init();
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -174,13 +191,21 @@ pub fn run() {
                 let ai_manager = AiProviderManager::new();
                 ai::config::load_ai_provider(&pool, &ai_manager).await.ok();
 
+                // Load app config and register state
+                let app_config = config::load_config(&app_data_dir);
+                let config_state = ConfigState::new(app_config);
+
                 // Register managed state
                 app_handle.manage(pool);
                 app_handle.manage(ai_manager);
+                app_handle.manage(config_state);
             });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            // Config commands
+            commands::config::get_config,
+            commands::config::save_config,
             // Library commands
             commands::library::create_library,
             commands::library::list_libraries,

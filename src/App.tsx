@@ -28,8 +28,10 @@ import { PluginManagerDialog } from "./components/plugin/PluginManagerDialog";
 import { useAssets } from "./hooks/useAssets";
 import { useLibraries } from "./hooks/useLibrary";
 import { useAppStore } from "./stores/appStore";
+import { useConfigStore } from "./stores/configStore";
 import { useKeywordSearch, useSemanticSearch } from "./hooks/useSearch";
 import { getAssetFilePath, copyFilesToClipboard } from "./services/tauriBridge";
+import { logger } from "./utils/logger";
 import type { Asset } from "./types/asset";
 
 const queryClient = new QueryClient({
@@ -64,6 +66,12 @@ function AppContent() {
   const { data: assetsData } = useAssets();
   const keywordSearch = useKeywordSearch();
   const semanticSearch = useSemanticSearch();
+  const loadConfig = useConfigStore((s) => s.loadConfig);
+
+  // Load global config once at startup
+  useEffect(() => {
+    loadConfig();
+  }, [loadConfig]);
 
   // Close asset detail if the asset is deleted
   useEffect(() => {
@@ -133,55 +141,55 @@ function AppContent() {
     const setupListener = async () => {
       const appWindow = getCurrentWebviewWindow();
       unlistenImport = await appWindow.listen("menu-import", () => {
-        console.log("[App] menu-import event received");
+        logger.debug("[App] menu-import event received");
         setShowImport(true);
       });
       unlistenCompress = await appWindow.listen("menu-compress-image", () => {
-        console.log("[App] menu-compress-image event received");
+        logger.debug("[App] menu-compress-image event received");
         setShowCompress(true);
       });
       unlistenSpritesheet = await appWindow.listen("menu-merge-spritesheet", () => {
-        console.log("[App] menu-merge-spritesheet event received");
+        logger.debug("[App] menu-merge-spritesheet event received");
         setShowSpritesheet(true);
       });
       unlistenResize = await appWindow.listen("menu-resize-image", () => {
-        console.log("[App] menu-resize-image event received");
+        logger.debug("[App] menu-resize-image event received");
         setShowResize(true);
       });
       unlistenRemoveBackground = await appWindow.listen("menu-remove-background", () => {
-        console.log("[App] menu-remove-background event received");
+        logger.debug("[App] menu-remove-background event received");
         setShowRemoveBackground(true);
       });
       unlistenImageEditor = await appWindow.listen("menu-image-editor", () => {
-        console.log("[App] menu-image-editor event received");
+        logger.debug("[App] menu-image-editor event received");
         setShowImageEditor(true);
       });
       unlistenLibraryMgmt = await appWindow.listen("menu-library-management", () => {
-        console.log("[App] menu-library-management event received");
+        logger.debug("[App] menu-library-management event received");
         setShowLibraryMgmt(true);
       });
       unlistenAbout = await appWindow.listen("menu-about", () => {
-        console.log("[App] menu-about event received");
+        logger.debug("[App] menu-about event received");
         setShowAbout(true);
       });
       unlistenPluginDevGuide = await appWindow.listen("menu-plugin-dev-guide", () => {
-        console.log("[App] menu-plugin-dev-guide event received");
+        logger.debug("[App] menu-plugin-dev-guide event received");
         alert("插件开发指导功能即将推出");
       });
       unlistenResetApp = await appWindow.listen("menu-reset-app", () => {
-        console.log("[App] menu-reset-app event received");
+        logger.debug("[App] menu-reset-app event received");
         setShowResetApp(true);
       });
       unlistenExportLibrary = await appWindow.listen("menu-export-library", () => {
-        console.log("[App] menu-export-library event received");
+        logger.debug("[App] menu-export-library event received");
         setShowExportLibrary(true);
       });
       unlistenImportLibrary = await appWindow.listen("menu-import-library", () => {
-        console.log("[App] menu-import-library event received");
+        logger.debug("[App] menu-import-library event received");
         setShowImportLibrary(true);
       });
       unlistenPluginManager = await appWindow.listen("menu-plugin-manager", () => {
-        console.log("[App] menu-plugin-manager event received");
+        logger.debug("[App] menu-plugin-manager event received");
         setShowPluginManager(true);
       });
     };
@@ -246,9 +254,9 @@ function AppContent() {
       const filePath = await getAssetFilePath(selectedAssetIds[0]);
       const imageData = await readFile(filePath);
       await writeImage(imageData);
-      console.log("Image copied to clipboard");
+      logger.info("Image copied to clipboard");
     } catch (error) {
-      console.error("Failed to copy image:", error);
+      logger.error("Failed to copy image:", error);
     }
   };
 
@@ -257,14 +265,14 @@ function AppContent() {
 
     try {
       await copyFilesToClipboard(selectedAssetIds);
-      console.log("Files copied to clipboard:", selectedAssetIds.length);
+      logger.info("Files copied to clipboard:", selectedAssetIds.length);
     } catch (error) {
-      console.error("Failed to copy files to clipboard:", error);
+      logger.error("Failed to copy files to clipboard:", error);
     }
   };
 
   const renderPage = () => {
-    console.log("[App] renderPage called, route:", route);
+    logger.debug("[App] renderPage called, route:", route);
     switch (route) {
       case "/tags":
         return (
@@ -279,7 +287,7 @@ function AppContent() {
           </div>
         );
       case "/tools":
-        console.log("[App] Rendering ToolsPage");
+        logger.debug("[App] Rendering ToolsPage");
         return (
           <div className="flex flex-1 overflow-hidden p-6">
             <ToolsPage />
@@ -306,7 +314,7 @@ function AppContent() {
             onMergeSpritesheet={() => setShowSpritesheet(true)}
             onSplitImage={() => {
               // Split image functionality - to be implemented
-              console.log("Split image clicked");
+              logger.debug("Split image clicked");
             }}
             onCopyImage={handleCopyImage}
             onCopyFiles={handleCopyFiles}

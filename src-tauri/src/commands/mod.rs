@@ -1,5 +1,6 @@
 pub mod ai;
 pub mod asset;
+pub mod config;
 pub mod library;
 pub mod library_io;
 pub mod menu;
