@@ -16,15 +16,14 @@ export function AssetCard({ asset, onClick }: AssetCardProps) {
 
   useEffect(() => {
     if (asset.file_type === "image" && asset.thumbnail_path) {
-      // Add cache busting by including asset.id and updated_at timestamp
       getThumbnailData(asset.id).then((dataUrl) => {
         if (dataUrl) {
-          // Add timestamp to prevent browser caching
-          setThumbSrc(`${dataUrl}#${asset.id}`);
+          // Include updated_at so a replaced file (crop/edit) forces a re-fetch
+          setThumbSrc(`${dataUrl}#${asset.updated_at || asset.id}`);
         }
       });
     }
-  }, [asset.id, asset.file_type, asset.thumbnail_path]);
+  }, [asset.id, asset.file_type, asset.thumbnail_path, asset.updated_at]);
 
   const handleSelect = (e: React.MouseEvent) => {
     e.stopPropagation();

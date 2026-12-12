@@ -813,3 +813,47 @@ pub async fn crop_image(
     Ok(saved)
 }
 
+/// Export image to a user-specified folder with the asset's original file name.
+/// If a file with the same name already exists, appends _1, _2, … until a free slot is found.
+/// Returns the absolute path the file was written to.
+#[tauri::command]
+pub async fn export_image(
+    asset_id: String,
+    dest_folder: String,
+    image_data: Option<String>, // base64 PNG; if None, copies the original file
+    pool: State<'_, SqlitePool>,
+) -> Result<String, AppError> {
+    use base64::Engine;
+
+    let asset = queries::get_asset(&pool, &asset_id).await?;
+    let library = queries::get_library(&pool, &asset.library_id).await?;
+    let library_root = std::path::Path::new(&library.root_path);
+
+    let dest_dir = std::path::Path::new(&dest_folder);
+    std::fs::create_dir_all(dest_dir)?;
+
+    let base = std::path::Path::new(&asset.file_name);
+    let stem = base.file_stem().unwrap_or_default().to_string_lossy();
+    let ext = base.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+
+    let mut candidate = dest_dir.join(&asset.file_name);
+    let mut counter: u32 = 1;
+    while candidate.exists() {
+        candidate = dest_dir.join(format!("{} {}{}", stem, counter, ext));
+        counter += 1;
+    }
+
+    if let Some(data) = image_data {
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(&data)
+            .map_err(|e| AppError::InvalidInput(format!("Invalid base64: {}", e)))?;
+        std::fs::write(&candidate, &bytes)?;
+    } else {
+        let src = library_root.join(&asset.relative_path);
+        std::fs::copy(&src, &candidate)?;
+    }
+
+    tracing::info!("Exported image to {:?}", candidate);
+    Ok(candidate.to_string_lossy().to_string())
+}
+

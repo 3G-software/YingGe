@@ -18,6 +18,7 @@ interface AssetGridProps {
   onSplitImage: () => void;
   onCopyImage: () => void;
   onCopyFiles: () => void;
+  onExport: () => void;
 }
 
 interface SelectionBox {
@@ -38,6 +39,7 @@ export function AssetGrid({
   onSplitImage,
   onCopyImage,
   onCopyFiles,
+  onExport,
 }: AssetGridProps) {
   const viewMode = useAppStore((s) => s.viewMode);
   const { selectedAssetIds, setSelectedAssetIds, currentFolder } = useAppStore();
@@ -344,6 +346,7 @@ export function AssetGrid({
           onMergeSpritesheet={onMergeSpritesheet}
           onSplitImage={onSplitImage}
           onCopyImage={onCopyImage}
+          onExport={onExport}
         />
       )}
     </div>

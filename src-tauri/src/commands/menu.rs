@@ -6,18 +6,18 @@ pub async fn update_menu_language(app: AppHandle, language: String) -> Result<()
         .ok_or("Failed to get main window")?;
 
     // Determine menu text based on language
-    let (settings_text, library_mgmt_text, file_text, edit_text, import_text, export_library_text, import_library_text,
+    let (settings_text, library_mgmt_text, file_text, edit_text, import_text, export_assets_text, export_library_text, import_library_text,
          tags_text, tag_mgmt_text,
          tools_text, remove_bg_text, image_editor_text, merge_sprite_text, split_img_text, compress_img_text, resize_img_text,
          plugins_text, import_plugin_text, help_text, about_text, plugin_dev_text, reset_app_text) =
         if language == "en" {
-            ("Settings", "Library Management", "File", "Edit", "Import", "Export Library", "Import Library",
+            ("Settings", "Library Management", "File", "Edit", "Import", "Export Images", "Export Library", "Import Library",
              "Tags", "Tag Management",
              "Tools", "Remove Background", "Image Editor", "Merge Spritesheet", "Split Image", "Compress Image", "Resize Image",
              "Plugins", "Import Plugin", "Help", "About", "Plugin Development Guide", "Reset Application")
         } else {
             // Default to Chinese
-            ("设置", "资源库管理", "文件", "编辑", "导入", "导出资源库", "导入资源库",
+            ("设置", "资源库管理", "文件", "编辑", "导入", "导出图片", "导出资源库", "导入资源库",
              "标签", "标签管理",
              "工具", "移除背景", "图片编辑器", "合并精灵图", "分割图片", "压缩图片", "调整尺寸",
              "插件", "导入插件", "帮助", "关于", "插件开发指导", "重置应用程序")
@@ -37,12 +37,15 @@ pub async fn update_menu_language(app: AppHandle, language: String) -> Result<()
     // Create File menu
     let import_item = MenuItemBuilder::with_id("import", import_text).build(&app)
         .map_err(|e| e.to_string())?;
+    let export_assets_item = MenuItemBuilder::with_id("export-assets", export_assets_text).build(&app)
+        .map_err(|e| e.to_string())?;
     let export_library_item = MenuItemBuilder::with_id("export-library", export_library_text).build(&app)
         .map_err(|e| e.to_string())?;
     let import_library_item = MenuItemBuilder::with_id("import-library", import_library_text).build(&app)
         .map_err(|e| e.to_string())?;
     let file_menu = SubmenuBuilder::new(&app, file_text)
         .item(&import_item)
+        .item(&export_assets_item)
         .separator()
         .item(&export_library_item)
         .item(&import_library_item)

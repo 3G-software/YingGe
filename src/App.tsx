@@ -31,7 +31,8 @@ import { useLibraries } from "./hooks/useLibrary";
 import { useAppStore } from "./stores/appStore";
 import { useConfigStore } from "./stores/configStore";
 import { useKeywordSearch, useSemanticSearch } from "./hooks/useSearch";
-import { getAssetFilePath, copyFilesToClipboard } from "./services/tauriBridge";
+import { getAssetFilePath, copyFilesToClipboard, exportImage } from "./services/tauriBridge";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { logger } from "./utils/logger";
 import type { Asset } from "./types/asset";
 
@@ -148,6 +149,7 @@ function AppContent() {
     let unlistenExportLibrary: (() => void) | undefined;
     let unlistenImportLibrary: (() => void) | undefined;
     let unlistenPluginManager: (() => void) | undefined;
+    let unlistenExportAssets: (() => void) | undefined;
 
     const setupListener = async () => {
       const appWindow = getCurrentWebviewWindow();
@@ -203,6 +205,10 @@ function AppContent() {
         logger.debug("[App] menu-plugin-manager event received");
         setShowPluginManager(true);
       });
+      unlistenExportAssets = await appWindow.listen("menu-export-assets", () => {
+        logger.debug("[App] menu-export-assets event received");
+        handleExport();
+      });
     };
 
     setupListener();
@@ -221,6 +227,7 @@ function AppContent() {
       unlistenExportLibrary?.();
       unlistenImportLibrary?.();
       unlistenPluginManager?.();
+      unlistenExportAssets?.();
       window.removeEventListener('plugin-notification', handlePluginNotification);
       window.removeEventListener('plugin-open-crop-dialog', handlePluginOpenCropDialog);
     };
@@ -283,6 +290,25 @@ function AppContent() {
     }
   };
 
+  const handleExport = async () => {
+    const ids = useAppStore.getState().selectedAssetIds;
+    if (ids.length === 0) return;
+    const folder = await openDialog({ directory: true, multiple: false, title: "选择导出文件夹" }) as string | null;
+    if (!folder) return;
+    const results: string[] = [];
+    for (const id of ids) {
+      try {
+        const path = await exportImage(id, folder);
+        results.push(path);
+      } catch (error) {
+        logger.error("Failed to export asset:", id, error);
+      }
+    }
+    if (results.length > 0) {
+      alert(`已导出 ${results.length} 个文件到：${folder}`);
+    }
+  };
+
   const renderPage = () => {
     logger.debug("[App] renderPage called, route:", route);
     switch (route) {
@@ -330,6 +356,7 @@ function AppContent() {
             }}
             onCopyImage={handleCopyImage}
             onCopyFiles={handleCopyFiles}
+            onExport={handleExport}
           />
           {assetsData && !searchResults && (
             <div className="px-4 py-2 border-t border-border text-xs text-text-secondary">

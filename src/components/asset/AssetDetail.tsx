@@ -43,17 +43,16 @@ export function AssetDetail({ assetId, onClose }: AssetDetailProps) {
 
   useEffect(() => {
     if (detail?.asset.file_type === "image") {
-      console.log("[AssetDetail] Loading image for asset:", assetId, "file_type:", detail.asset.file_type);
       getAssetFilePath(assetId).then((path) => {
-        console.log("[AssetDetail] Got file path:", path);
         const src = convertFileSrc(path);
-        console.log("[AssetDetail] Converted to src:", src);
-        setFileSrc(src);
+        // Append updated_at as a cache-busting query param so the browser
+        // re-fetches the file after an in-place edit (crop, save-edited, etc.)
+        const cacheBuster = encodeURIComponent(detail.asset.updated_at || assetId);
+        setFileSrc(`${src}?t=${cacheBuster}`);
       }).catch((e) => {
         console.error("[AssetDetail] Failed to get file path:", e);
       });
     } else {
-      console.log("[AssetDetail] Not an image, file_type:", detail?.asset.file_type);
       setFileSrc(null);
     }
   }, [assetId, detail]);

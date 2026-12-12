@@ -211,6 +211,9 @@ export const resizeImage = (params: {
 export const saveEditedImage = (assetId: string, imageData: string) =>
   invoke<Asset>("save_edited_image", { assetId, imageData });
 
+export const exportImage = (assetId: string, destFolder: string, imageData?: string) =>
+  invoke<string>("export_image", { assetId, destFolder, imageData });
+
 // --- Library IO ---
 
 export interface ImportCheckResult {

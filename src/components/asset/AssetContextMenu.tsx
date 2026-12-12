@@ -7,6 +7,7 @@ import {
   Grid3x3,
   Scissors,
   Copy,
+  Download,
 } from "lucide-react";
 import { usePlugins } from "../../contexts/PluginContext";
 
@@ -23,6 +24,7 @@ interface AssetContextMenuProps {
   onMergeSpritesheet: () => void;
   onSplitImage: () => void;
   onCopyImage: () => void;
+  onExport: () => void;
 }
 
 export function AssetContextMenu({
@@ -38,6 +40,7 @@ export function AssetContextMenu({
   onMergeSpritesheet,
   onSplitImage,
   onCopyImage,
+  onExport,
 }: AssetContextMenuProps) {
   const { t, i18n } = useTranslation();
   const { getActionsForContext } = usePlugins();
@@ -55,6 +58,12 @@ export function AssetContextMenu({
       label: t("tools.copyImage"),
       onClick: onCopyImage,
       show: isSingleAsset,
+    },
+    {
+      icon: Download,
+      label: t("tools.exportImage", { defaultValue: "导出图片" }),
+      onClick: onExport,
+      show: true,
     },
     {
       icon: Eraser,

@@ -47,10 +47,12 @@ pub fn run() {
 
             // Create File menu
             let import_item = MenuItemBuilder::with_id("import", "导入").build(app)?;
+            let export_assets_item = MenuItemBuilder::with_id("export-assets", "导出图片").build(app)?;
             let export_library_item = MenuItemBuilder::with_id("export-library", "导出资源库").build(app)?;
             let import_library_item = MenuItemBuilder::with_id("import-library", "导入资源库").build(app)?;
             let file_menu = SubmenuBuilder::new(app, "文件")
                 .item(&import_item)
+                .item(&export_assets_item)
                 .separator()
                 .item(&export_library_item)
                 .item(&import_library_item)
@@ -168,6 +170,9 @@ pub fn run() {
                     "export-library" => {
                         let _ = window.emit("menu-export-library", ());
                     }
+                    "export-assets" => {
+                        let _ = window.emit("menu-export-assets", ());
+                    }
                     "import-library" => {
                         let _ = window.emit("menu-import-library", ());
                     }
@@ -264,6 +269,7 @@ pub fn run() {
             commands::processing::resize_image,
             commands::processing::save_edited_image,
             commands::processing::crop_image,
+            commands::processing::export_image,
             // Plugin commands
             commands::plugin::list_plugins,
             commands::plugin::read_plugin_file,
