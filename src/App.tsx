@@ -17,6 +17,7 @@ import { SpritesheetDialog } from "./components/processing/SpritesheetDialog";
 import { ResizeDialog } from "./components/processing/ResizeDialog";
 import { RemoveBackgroundDialog } from "./components/processing/RemoveBackgroundDialog";
 import { ImageEditorDialog } from "./components/processing/ImageEditorDialog";
+import { CropImageDialog } from "./components/processing/CropImageDialog";
 import { CreateLibraryModal } from "./components/library/CreateLibraryModal";
 import { LibraryManagementDialog } from "./components/library/LibraryManagementDialog";
 import { ExportLibraryDialog } from "./components/library/ExportLibraryDialog";
@@ -53,6 +54,8 @@ function AppContent() {
   const [showResize, setShowResize] = useState(false);
   const [showRemoveBackground, setShowRemoveBackground] = useState(false);
   const [showImageEditor, setShowImageEditor] = useState(false);
+  const [showCropImage, setShowCropImage] = useState(false);
+  const [cropAssetId, setCropAssetId] = useState<string | null>(null);
   const [showLibraryMgmt, setShowLibraryMgmt] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   const [showResetApp, setShowResetApp] = useState(false);
@@ -123,6 +126,14 @@ function AppContent() {
     };
 
     window.addEventListener('plugin-notification', handlePluginNotification);
+
+    // Listen for plugin requests to open built-in dialogs
+    const handlePluginOpenCropDialog = (event: Event) => {
+      const { assetId } = (event as CustomEvent).detail;
+      setCropAssetId(assetId);
+      setShowCropImage(true);
+    };
+    window.addEventListener('plugin-open-crop-dialog', handlePluginOpenCropDialog);
 
     let unlistenImport: (() => void) | undefined;
     let unlistenCompress: (() => void) | undefined;
@@ -211,6 +222,7 @@ function AppContent() {
       unlistenImportLibrary?.();
       unlistenPluginManager?.();
       window.removeEventListener('plugin-notification', handlePluginNotification);
+      window.removeEventListener('plugin-open-crop-dialog', handlePluginOpenCropDialog);
     };
   }, []);
 
@@ -400,6 +412,11 @@ function AppContent() {
         open={showImageEditor}
         assetId={selectedAssetIds.length === 1 ? selectedAssetIds[0] : null}
         onClose={() => setShowImageEditor(false)}
+      />
+      <CropImageDialog
+        open={showCropImage}
+        assetId={cropAssetId}
+        onClose={() => setShowCropImage(false)}
       />
       <CreateLibraryModal
         open={showCreateLibrary}

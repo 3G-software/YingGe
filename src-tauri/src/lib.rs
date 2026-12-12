@@ -193,12 +193,20 @@ pub fn run() {
 
                 // Load app config and register state
                 let app_config = config::load_config(&app_data_dir);
+                let debug_mode = app_config.debug_mode;
                 let config_state = ConfigState::new(app_config);
 
                 // Register managed state
                 app_handle.manage(pool);
                 app_handle.manage(ai_manager);
                 app_handle.manage(config_state);
+
+                // Open DevTools automatically when debug mode is enabled
+                if debug_mode {
+                    if let Some(window) = app_handle.get_webview_window("main") {
+                        window.open_devtools();
+                    }
+                }
             });
             Ok(())
         })

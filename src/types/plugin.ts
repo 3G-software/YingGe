@@ -45,6 +45,8 @@ export interface PluginUI {
     message: string;
   }) => void;
   showDialog: (component: any) => void;
+  /** 打开内置裁剪对话框 */
+  openCropDialog: (assetId: string) => void;
 }
 
 export interface PluginI18n {

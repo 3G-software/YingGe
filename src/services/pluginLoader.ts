@@ -111,6 +111,11 @@ class PluginLoader {
           new CustomEvent('plugin-dialog', { detail: component })
         );
       },
+      openCropDialog: (assetId: string) => {
+        window.dispatchEvent(
+          new CustomEvent('plugin-open-crop-dialog', { detail: { assetId } })
+        );
+      },
     };
 
     const i18n: PluginI18n = {
