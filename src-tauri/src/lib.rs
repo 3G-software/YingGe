@@ -295,7 +295,6 @@ pub fn run() {
             commands::processing::merge_spritesheet_with_size,
             commands::processing::resize_image,
             commands::processing::save_edited_image,
-            commands::processing::crop_image,
             commands::processing::export_image,
             commands::processing::save_as,
             // Plugin commands

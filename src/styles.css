@@ -59,3 +59,12 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #475569;
 }
+
+/* Gray/white checkerboard shown behind transparent image pixels.
+   Tile size is --checker-size per square (override inline to keep it constant under zoom). */
+.checkerboard {
+  --checker-size: 8px;
+  background-color: #ffffff;
+  background-image: conic-gradient(#cccccc 25%, #ffffff 0 50%, #cccccc 0 75%, #ffffff 0);
+  background-size: calc(var(--checker-size) * 2) calc(var(--checker-size) * 2);
+}

@@ -47,10 +47,11 @@ export function AssetContextMenu({
   const isSingleAsset = assetCount === 1;
   const isMultipleAssets = assetCount > 1;
 
-  // Get plugin actions based on context
+  // Context menu only shows actions bound to the selection; 'global' actions
+  // (e.g. "Open Crop Tool") live in the top Plugins menu and would duplicate entries here
   const pluginActions = getActionsForContext(
     isSingleAsset ? 'asset-single' : isMultipleAssets ? 'asset-multiple' : 'global'
-  );
+  ).filter(action => action.context !== 'global');
 
   const builtInMenuItems = [
     {

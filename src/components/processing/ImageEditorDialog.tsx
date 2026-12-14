@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { X, Paintbrush, Eraser, ZoomIn, ZoomOut, RotateCcw, Save, Pipette, Wand2, Undo2, Redo2, Download, Trash2 } from "lucide-react";
+import { useZoomPan } from "../../hooks/useZoomPan";
 import { useTranslation } from "react-i18next";
 import { getAssetFilePath, saveEditedImage, exportImage } from "../../services/tauriBridge";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
@@ -71,12 +72,19 @@ export function ImageEditorDialog({ open, assetId, onClose }: ImageEditorDialogP
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement>(null);
   const scaledDivRef = useRef<HTMLDivElement>(null);
-  const canvasContainerRef = useRef<HTMLDivElement>(null);
 
   const [tool, setTool] = useState<Tool>("brush");
   const [brushColor, setBrushColor] = useState("#000000");
   const [brushSize, setBrushSize] = useState(5);
-  const [zoom, setZoom] = useState(1);
+  const {
+    containerRef: canvasContainerRef,
+    view,
+    zoomIn: handleZoomIn,
+    zoomOut: handleZoomOut,
+    fitToContent,
+    resetView,
+  } = useZoomPan();
+  const zoom = view.scale;
   const [isDrawing, setIsDrawing] = useState(false);
   const [originalImage, setOriginalImage] = useState<HTMLImageElement | null>(null);
   const [processing, setProcessing] = useState(false);
@@ -111,6 +119,7 @@ export function ImageEditorDialog({ open, assetId, onClose }: ImageEditorDialogP
       img.onload = () => {
         setOriginalImage(img);
         drawImageToCanvas(img);
+        fitToContent(img.width, img.height);
         // Reset selection history sized to new image
         const empty = new Uint8Array(img.width * img.height);
         selectionHistory.current = [empty];
@@ -160,28 +169,6 @@ export function ImageEditorDialog({ open, assetId, onClose }: ImageEditorDialogP
       }
     }
     ctx.putImageData(imgData, 0, 0);
-  }, []);
-
-  // ── Wheel: pinch = ctrlKey zoom (multiplicative, matches Mac feel) ──
-  useEffect(() => {
-    // Must listen on document to intercept before Tauri/WebView page-zoom
-    const handleWheel = (e: WheelEvent) => {
-      const container = canvasContainerRef.current;
-      if (!container) return;
-      // Only handle events that originate inside the canvas container
-      if (!container.contains(e.target as Node)) return;
-
-      if (e.ctrlKey) {
-        e.preventDefault();
-        e.stopPropagation();
-        // Mac trackpad pinch delivers small deltaY; multiplicative scale feels natural
-        const factor = Math.pow(0.995, e.deltaY);
-        setZoom(prev => Math.max(0.25, Math.min(10, prev * factor)));
-      }
-      // plain two-finger scroll: do nothing — let container scroll naturally
-    };
-    document.addEventListener("wheel", handleWheel, { passive: false });
-    return () => document.removeEventListener("wheel", handleWheel);
   }, []);
 
   // ── Canvas coordinate helper ──────────────────────────────────────
@@ -339,15 +326,11 @@ export function ImageEditorDialog({ open, assetId, onClose }: ImageEditorDialogP
     setIsOverCanvas(false);
   };
 
-  // ── Zoom ──────────────────────────────────────────────────────────
-  const handleZoomIn = () => setZoom(prev => Math.min(prev + 0.25, 10));
-  const handleZoomOut = () => setZoom(prev => Math.max(prev - 0.25, 0.25));
-
   // ── Reset ─────────────────────────────────────────────────────────
   const handleReset = () => {
     if (originalImage) {
       drawImageToCanvas(originalImage);
-      setZoom(1);
+      fitToContent(originalImage.width, originalImage.height);
       const empty = new Uint8Array(originalImage.width * originalImage.height);
       selectionHistory.current = [empty];
       historyIdx.current = 0;
@@ -421,7 +404,7 @@ export function ImageEditorDialog({ open, assetId, onClose }: ImageEditorDialogP
   const handleClose = () => {
     setResult(null);
     setOriginalImage(null);
-    setZoom(1);
+    resetView();
     setTool("brush");
     setBrushColor("#000000");
     setBrushSize(5);
@@ -583,13 +566,13 @@ export function ImageEditorDialog({ open, assetId, onClose }: ImageEditorDialogP
           {/* Canvas Area */}
           <div
             ref={canvasContainerRef}
-            className="flex-1 overflow-auto bg-bg-tertiary/30 flex items-center justify-center p-4"
+            className="flex-1 overflow-hidden bg-bg-tertiary/30"
             style={{ position: "relative" }}
             onMouseLeave={() => { setCursorPos(null); setIsOverCanvas(false); }}
           >
             <div
               ref={scaledDivRef}
-              style={{ transform: `scale(${zoom})`, transformOrigin: "center", transition: "transform 0.15s", position: "relative" }}
+              style={{ position: "absolute", top: 0, left: 0, transformOrigin: "0 0", transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
             >
               <canvas
                 ref={canvasRef}
@@ -597,8 +580,14 @@ export function ImageEditorDialog({ open, assetId, onClose }: ImageEditorDialogP
                 onMouseMove={handleMouseMove}
                 onMouseUp={() => setIsDrawing(false)}
                 onMouseLeave={handleMouseLeave}
-                className="border border-border shadow-lg"
-                style={{ imageRendering: zoom > 2 ? "pixelated" : "auto", cursor: "none", display: "block" }}
+                className="border border-border shadow-lg checkerboard"
+                style={{
+                  imageRendering: zoom > 2 ? "pixelated" : "auto",
+                  cursor: "none",
+                  display: "block",
+                  // Keep squares a constant on-screen size regardless of zoom
+                  "--checker-size": `${8 / zoom}px`,
+                } as React.CSSProperties}
               />
               {/* Selection overlay — same size, sits on top */}
               <canvas

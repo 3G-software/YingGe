@@ -125,6 +125,12 @@ async function openCropDialog(assetId) {
           </svg>
           <h2 style="font-size: 18px; font-weight: 600; margin: 0;">裁剪图片</h2>
         </div>
+        <div style="display: flex; align-items: center; gap: 4px; margin-left: auto; margin-right: 12px;">
+          <button id="crop-zoom-out" title="缩小" style="padding: 2px 10px; background: #374151; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 16px;">−</button>
+          <span id="crop-zoom-label" style="width: 48px; text-align: center; font-size: 12px; color: #9ca3af; user-select: none;">100%</span>
+          <button id="crop-zoom-in" title="放大" style="padding: 2px 10px; background: #374151; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 16px;">+</button>
+          <button id="crop-zoom-fit" title="适应窗口" style="padding: 4px 10px; background: #374151; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; margin-left: 4px;">适应窗口</button>
+        </div>
         <button id="crop-close-btn" style="
           padding: 4px;
           background: transparent;
@@ -144,16 +150,20 @@ async function openCropDialog(assetId) {
       <!-- Canvas Area -->
       <div style="
         flex: 1;
-        overflow: auto;
+        position: relative;
+        overflow: hidden;
+        min-height: 0;
         background: #0f172a;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 16px;
-      ">
+      " id="crop-viewport">
         <canvas id="crop-canvas" style="
+          position: absolute;
+          top: 0;
+          left: 0;
+          transform-origin: 0 0;
+          display: block;
           cursor: crosshair;
-          image-rendering: pixelated;
+          background-color: #ffffff;
+          background-image: conic-gradient(#cccccc 25%, #ffffff 0 50%, #cccccc 0 75%, #ffffff 0);
         "></canvas>
       </div>
 
@@ -264,38 +274,78 @@ async function openCropDialog(assetId) {
   let dragStart = null;
   let dragMode = null; // 'create', 'move', 'resize-tl', 'resize-tr', 'resize-bl', 'resize-br', 'resize-t', 'resize-b', 'resize-l', 'resize-r'
   let dragOffset = null;
-  const HANDLE_SIZE = 10; // Size of resize handles in canvas pixels
+  const HANDLE_PX = 10; // Handle size / hit tolerance in screen pixels
+  let HANDLE_SIZE = HANDLE_PX; // Same, converted to canvas (image) pixels by applyView
+  const MIN_SCALE = 0.05;
+  const MAX_SCALE = 32;
+
+  // Viewport: screen position (relative to #crop-viewport) = (x, y) + image position * scale
+  let view = { scale: 1, x: 0, y: 0 };
+  const viewport = document.getElementById('crop-viewport');
+  const zoomLabel = document.getElementById('crop-zoom-label');
+
+  function applyView() {
+    canvas.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
+    canvas.style.imageRendering = view.scale > 2 ? 'pixelated' : 'auto';
+    HANDLE_SIZE = HANDLE_PX / view.scale;
+    // Checkerboard squares stay 8 screen pixels regardless of zoom
+    const checkerTile = (16 / view.scale) + 'px';
+    canvas.style.backgroundSize = checkerTile + ' ' + checkerTile;
+    zoomLabel.textContent = Math.round(view.scale * 100) + '%';
+    if (img.naturalWidth > 0) drawImage(cropRegion);
+  }
+
+  function fitToWindow() {
+    const { width: cw, height: ch } = viewport.getBoundingClientRect();
+    const pad = 32;
+    const scale = Math.min((cw - pad) / img.width, (ch - pad) / img.height, 1);
+    view = { scale, x: (cw - img.width * scale) / 2, y: (ch - img.height * scale) / 2 };
+    applyView();
+  }
+
+  // Zoom by factor, keeping the viewport-relative point (sx, sy) fixed
+  function zoomAt(factor, sx, sy) {
+    const scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, view.scale * factor));
+    if (scale === view.scale) return;
+    const r = scale / view.scale;
+    view = { scale, x: sx - (sx - view.x) * r, y: sy - (sy - view.y) * r };
+    applyView();
+  }
+
+  function zoomAtCenter(factor) {
+    const rect = viewport.getBoundingClientRect();
+    zoomAt(factor, rect.width / 2, rect.height / 2);
+  }
+
+  document.getElementById('crop-zoom-in').addEventListener('click', () => zoomAtCenter(1.25));
+  document.getElementById('crop-zoom-out').addEventListener('click', () => zoomAtCenter(1 / 1.25));
+  document.getElementById('crop-zoom-fit').addEventListener('click', fitToWindow);
+
+  // Trackpad pinch (ctrlKey + wheel) zooms at the cursor, two-finger scroll pans.
+  // Listen on document to intercept before the WebView's own page zoom.
+  const onWheel = (e) => {
+    if (!viewport.isConnected) {
+      document.removeEventListener('wheel', onWheel);
+      return;
+    }
+    if (!viewport.contains(e.target)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.ctrlKey) {
+      const rect = viewport.getBoundingClientRect();
+      zoomAt(Math.pow(0.995, e.deltaY), e.clientX - rect.left, e.clientY - rect.top);
+    } else {
+      view = { ...view, x: view.x - e.deltaX, y: view.y - e.deltaY };
+      applyView();
+    }
+  };
+  document.addEventListener('wheel', onWheel, { passive: false });
 
   img.onload = () => {
-    // Calculate the display size to fit within the container while maintaining aspect ratio
-    const container = canvas.parentElement;
-    const containerWidth = container.clientWidth - 32; // Account for padding
-    const containerHeight = container.clientHeight - 32;
-
-    const imageAspect = img.width / img.height;
-    const containerAspect = containerWidth / containerHeight;
-
-    let displayWidth, displayHeight;
-
-    if (imageAspect > containerAspect) {
-      // Image is wider than container
-      displayWidth = Math.min(containerWidth, img.width);
-      displayHeight = displayWidth / imageAspect;
-    } else {
-      // Image is taller than container
-      displayHeight = Math.min(containerHeight, img.height);
-      displayWidth = displayHeight * imageAspect;
-    }
-
-    // Set canvas size to original image dimensions
+    // Canvas keeps the original image resolution; the viewport transform handles display size
     canvas.width = img.width;
     canvas.height = img.height;
-
-    // Set canvas display size to maintain aspect ratio
-    canvas.style.width = displayWidth + 'px';
-    canvas.style.height = displayHeight + 'px';
-
-    drawImage();
+    fitToWindow();
   };
 
   img.src = assetUrl;
@@ -314,7 +364,7 @@ async function openCropDialog(assetId) {
 
       // Draw crop region border
       ctx.strokeStyle = '#3b82f6';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2 / view.scale;
       ctx.strokeRect(region.x, region.y, region.width, region.height);
 
       // Draw resize handles
@@ -410,6 +460,25 @@ async function openCropDialog(assetId) {
 
   // Mouse events
   canvas.addEventListener('mousedown', (e) => {
+    // Alt+drag or middle-button drag pans the view
+    if (e.altKey || e.button === 1) {
+      e.preventDefault();
+      const start = { sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
+      canvas.style.cursor = 'grabbing';
+      const onPanMove = (ev) => {
+        view = { ...view, x: start.vx + ev.clientX - start.sx, y: start.vy + ev.clientY - start.sy };
+        applyView();
+      };
+      const onPanUp = () => {
+        window.removeEventListener('mousemove', onPanMove);
+        window.removeEventListener('mouseup', onPanUp);
+        canvas.style.cursor = 'crosshair';
+      };
+      window.addEventListener('mousemove', onPanMove);
+      window.addEventListener('mouseup', onPanUp);
+      return;
+    }
+
     const point = getCanvasPoint(e);
     const hitTest = getHitTest(point, cropRegion);
 

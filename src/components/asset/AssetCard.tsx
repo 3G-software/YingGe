@@ -148,7 +148,7 @@ export function AssetCard({ asset, assetIndex, allAssets, onClick }: AssetCardPr
       </button>
 
       {/* Thumbnail */}
-      <div className="aspect-square flex items-center justify-center bg-bg-tertiary/50">
+      <div className={`aspect-square flex items-center justify-center ${thumbSrc ? "checkerboard" : "bg-bg-tertiary/50"}`}>
         {thumbSrc ? (
           <img
             key={`${asset.id}-${refreshKey}`}

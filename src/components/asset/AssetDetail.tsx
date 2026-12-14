@@ -157,7 +157,7 @@ export function AssetDetail({ assetId, onClose }: AssetDetailProps) {
             <img
               src={fileSrc}
               alt={asset.file_name}
-              className="w-full rounded bg-bg-tertiary object-contain max-h-48"
+              className="w-full rounded checkerboard object-contain max-h-48"
             />
           </div>
         )}
