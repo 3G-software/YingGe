@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { writeImage } from "@tauri-apps/plugin-clipboard-manager";
-import { readFile } from "@tauri-apps/plugin-fs";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { MainLayout } from "./components/layout/MainLayout";
 import { TopBar } from "./components/layout/TopBar";
 import { AssetGrid } from "./components/asset/AssetGrid";
@@ -347,8 +347,24 @@ function AppContent() {
 
     try {
       const filePath = await getAssetFilePath(selectedAssetIds[0]);
-      const imageData = await readFile(filePath);
-      await writeImage(imageData);
+      // writeImage needs raw RGBA pixels; decode the file via canvas first
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error("Failed to decode image"));
+        // Cache-busting param so we always get the latest file
+        img.src = `${convertFileSrc(filePath)}?t=${Date.now()}`;
+      });
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(img, 0, 0);
+      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const { Image: TauriImage } = await import("@tauri-apps/api/image");
+      const tauriImg = await TauriImage.new(new Uint8Array(data), canvas.width, canvas.height);
+      await writeImage(tauriImg);
       logger.info("Image copied to clipboard");
     } catch (error) {
       logger.error("Failed to copy image:", error);
