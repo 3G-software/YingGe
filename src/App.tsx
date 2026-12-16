@@ -1,8 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import { writeImage } from "@tauri-apps/plugin-clipboard-manager";
-import { convertFileSrc } from "@tauri-apps/api/core";
 import { MainLayout } from "./components/layout/MainLayout";
 import { TopBar } from "./components/layout/TopBar";
 import { AssetGrid } from "./components/asset/AssetGrid";
@@ -31,7 +29,7 @@ import { useLibraries } from "./hooks/useLibrary";
 import { useAppStore } from "./stores/appStore";
 import { useConfigStore } from "./stores/configStore";
 import { useKeywordSearch, useSemanticSearch } from "./hooks/useSearch";
-import { getAssetFilePath, copyFilesToClipboard, exportImage } from "./services/tauriBridge";
+import { copyFilesToClipboard, exportImage, duplicateAssets } from "./services/tauriBridge";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { logger } from "./utils/logger";
 import type { Asset } from "./types/asset";
@@ -48,6 +46,7 @@ const queryClient = new QueryClient({
 function AppContent() {
   const { currentLibrary, setCurrentLibrary, selectedAssetIds } = useAppStore();
   const { executePluginByName } = usePlugins();
+  const appQueryClient = useQueryClient();
   const [route, setRoute] = useState("/");
   const [showImport, setShowImport] = useState(false);
   const [showCreateLibrary, setShowCreateLibrary] = useState(false);
@@ -344,28 +343,14 @@ function AppContent() {
 
   const handleCopyImage = async () => {
     if (selectedAssetIds.length !== 1) return;
-
     try {
-      const filePath = await getAssetFilePath(selectedAssetIds[0]);
-      // writeImage needs raw RGBA pixels; decode the file via canvas first
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      await new Promise<void>((resolve, reject) => {
-        img.onload = () => resolve();
-        img.onerror = () => reject(new Error("Failed to decode image"));
-        // Cache-busting param so we always get the latest file
-        img.src = `${convertFileSrc(filePath)}?t=${Date.now()}`;
-      });
-      const canvas = document.createElement("canvas");
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext("2d")!;
-      ctx.drawImage(img, 0, 0);
-      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const { Image: TauriImage } = await import("@tauri-apps/api/image");
-      const tauriImg = await TauriImage.new(new Uint8Array(data), canvas.width, canvas.height);
-      await writeImage(tauriImg);
-      logger.info("Image copied to clipboard");
+      const { t } = await import("i18next");
+      const copySuffix = t("asset.copySuffix");
+      await duplicateAssets(selectedAssetIds, copySuffix);
+      await appQueryClient.invalidateQueries({ queryKey: ["assets"], refetchType: "all" });
+      await appQueryClient.invalidateQueries({ queryKey: ["folders"], refetchType: "all" });
+      await appQueryClient.invalidateQueries({ queryKey: ["root-assets-count"], refetchType: "all" });
+      logger.info("Image duplicated in workspace");
     } catch (error) {
       logger.error("Failed to copy image:", error);
     }

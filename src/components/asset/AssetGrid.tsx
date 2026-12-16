@@ -267,9 +267,14 @@ export function AssetGrid({
             {assets.map((asset) => (
               <tr
                 key={asset.id}
-                onClick={() => onAssetClick(asset)}
-                className="border-b border-border/50 hover:bg-bg-secondary cursor-pointer transition-colors"
-              >
+                onClick={() => { setSelectedAssetIds([asset.id]); onAssetClick(asset); }}
+                onContextMenu={() => {
+                  if (!selectedAssetIds.includes(asset.id)) {
+                    setSelectedAssetIds([asset.id]);
+                    onAssetClick(asset);
+                  }
+                }}
+                className={`border-b border-border/50 hover:bg-bg-secondary cursor-pointer transition-colors ${selectedAssetIds.includes(asset.id) ? 'bg-primary/10' : ''}`}>
                 <td className="py-2 pr-4 truncate max-w-xs">
                   {asset.file_name}
                 </td>
@@ -309,6 +314,12 @@ export function AssetGrid({
             key={asset.id}
             ref={(el) => setCardRef(asset.id, el)}
             data-asset-card
+            onContextMenu={() => {
+              if (!selectedAssetIds.includes(asset.id)) {
+                setSelectedAssetIds([asset.id]);
+                onAssetClick(asset);
+              }
+            }}
           >
             <AssetCard
               asset={asset}
